@@ -1,93 +1,57 @@
+const {
+    executeDataSource,
+    executeMathOperation,
+    executeActionTrigger
+} = require("./node.executors");
 
-const { filter, map, tap } = require("rxjs/operators");
+const { evaluateRule } = require("./rule.evaluator");
 
+const { pipe } = require("rxjs");
+
+// Create Runtime Engine
 module.exports.createRuntime = (executionPlan) => {
 
-    let values = [];
+    return (telemetry$) => {
 
-    const operators = [];
+        let currentStream = telemetry$;
 
-    for (const step of executionPlan) {
+        for (const step of executionPlan) {
 
-        const config = step.config;
+            const config = step.config;
 
-        // DataSource Node
-        if (step.nodeType === "dataSource") {
+            // DataSource Node
+            if (step.nodeType === "dataSource") {
 
-            operators.push(
-                filter((data) => data.deviceId === config.deviceId),
+                currentStream = executeDataSource(
+                    currentStream,
+                    config
+                );
+            }
 
-                map((data) => {
-                    return {
-                        deviceId: data.deviceId,
-                        value: data[config.metric],
-                        timestamp: data.timestamp
-                    };
-                }),
+            // MathOperation Node
+            else if (step.nodeType === "mathOperation") {
 
-                filter((data) => typeof data.value === "number")
-            );
-        }
+                currentStream = executeMathOperation(
+                    currentStream,
+                    config
+                );
+            }
 
-        // MathOperation Node
-        else if (step.nodeType === "mathOperation") {
+            // ActionTrigger Node
+            else if (step.nodeType === "actionTrigger") {
 
-            if (config.operation === "movingAverage") {
+                currentStream = evaluateRule(
+                    currentStream,
+                    config
+                );
 
-                const windowSize = config.windowSize || 5;
-
-                operators.push(
-                    map((data) => {
-
-                        values.push(data.value);
-
-                        if (values.length > windowSize) {
-                            values.shift();
-                        }
-
-                        let total = 0;
-
-                        for (let i = 0; i < values.length; i++) {
-                            total = total + values[i];
-                        }
-
-                        let average = total / values.length;
-
-                        return {
-                            deviceId: data.deviceId,
-                            value: average,
-                            timestamp: data.timestamp
-                        };
-                    })
+                currentStream = executeActionTrigger(
+                    currentStream,
+                    config
                 );
             }
         }
 
-        // ActionTrigger Node
-        else if (step.nodeType === "actionTrigger") {
-
-            operators.push(
-                map((data) => {
-
-                    if (data.value > config.threshold) {
-                        data.triggered = true;
-                    } else {
-                        data.triggered = false;
-                    }
-
-                    data.action = config.action;
-
-                    return data;
-                }),
-
-                tap((data) => {
-                    if (data.triggered === true && data.action === "logAlert") {
-                        console.log("Temperature Alert:", data.value);
-                    }
-                })
-            );
-        }
-    }
-
-    return (telemetry$) => telemetry$.pipe(...operators);
+        return currentStream;
+    };
 };
