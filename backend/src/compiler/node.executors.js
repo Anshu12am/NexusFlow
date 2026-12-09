@@ -2,13 +2,15 @@ const { filter, map, scan } = require("rxjs/operators");
 
 // Execute DataSource Node
 const executeDataSource = (telemetry$, config) => {
+    if (!config.deviceId || !config.metric) {
+        throw new Error("DataSource requires deviceId and metric");
+    }
+
     return telemetry$.pipe(
-        filter((data) => {
-            return (
-                data.deviceId === config.deviceId &&
-                typeof data[config.metric] === "number"
-            );
-        }),
+        filter((data) =>
+            data.deviceId === config.deviceId &&
+            typeof data[config.metric] === "number"
+        ),
         map((data) => ({
             deviceId: data.deviceId,
             value: data[config.metric],
@@ -22,7 +24,11 @@ const executeMathOperation = (source$, config) => {
 
     if (config.operation === "movingAverage") {
 
-        const windowSize = config.windowSize || 5;
+        const windowSize = config.windowSize ?? 5;
+
+        if (!Number.isInteger(windowSize) || windowSize <= 0) {
+            throw new Error("windowSize must be a positive integer");
+        }
 
         return source$.pipe(
             scan((state, data) => {
@@ -64,11 +70,11 @@ const executeActionTrigger = (source$, config) => {
         return source$.pipe(
             map((data) => {
 
-                if (data.value > config.threshold) {
+                if (data.triggered === true) {
                     console.log("ALERT TRIGGERED!", {
                         deviceId: data.deviceId,
                         temperature: data.value,
-                        threshold: config.threshold
+                        threshold: data.threshold
                     });
                 }
 
