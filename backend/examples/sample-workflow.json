@@ -36,7 +36,9 @@
       "data": {
         "label": "Temperature Alert",
         "action": "logAlert",
-        "threshold": 80
+        "threshold": 80,
+         "webhookUrl": "https://httpbin.org/post",
+         "sendSms": true
       }
     }
   ],

@@ -1,4 +1,5 @@
 const { filter, map, scan } = require("rxjs/operators");
+const { sendWebhook, sendMockSms } = require("../services/webhook.service");
 
 // Execute DataSource Node
 const executeDataSource = (telemetry$, config) => {
@@ -71,11 +72,43 @@ const executeActionTrigger = (source$, config) => {
             map((data) => {
 
                 if (data.triggered === true) {
+
                     console.log("ALERT TRIGGERED!", {
                         deviceId: data.deviceId,
                         temperature: data.value,
                         threshold: data.threshold
                     });
+
+                    const alertPayload = {
+                        type: "TEMPERATURE_ALERT",
+                        deviceId: data.deviceId,
+                        temperature: data.value,
+                        threshold: data.threshold,
+                        message: `High temperature detected on ${data.deviceId}!`,
+                        timestamp: data.timestamp || new Date()
+                    };
+
+                    // Execute external webhook if URL is configured
+                    if (config.webhookUrl) {
+                        sendWebhook(config.webhookUrl, alertPayload)
+                            .then((result) => {
+                                console.log("Webhook Successful:", result);
+                            })
+                            .catch((error) => {
+                                console.error("Webhook Failed:", error.message);
+                            });
+                    }
+
+                    // Execute mock SMS if enabled
+                    if (config.sendSms === true) {
+                        sendMockSms(alertPayload)
+                            .then((result) => {
+                                console.log("SMS Result:", result);
+                            })
+                            .catch((error) => {
+                                console.error("SMS Failed:", error.message);
+                            });
+                    }
                 }
 
                 return data;
@@ -83,9 +116,7 @@ const executeActionTrigger = (source$, config) => {
         );
     }
 
-    throw new Error(
-        `Unsupported action: ${config.action}`
-    );
+    throw new Error(`Unsupported action: ${config.action}`);
 };
 
 module.exports = {
