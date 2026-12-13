@@ -34,12 +34,15 @@
         "y": 100
       },
       "data": {
-        "label": "Temperature Alert",
-        "action": "logAlert",
-        "threshold": 80,
-         "webhookUrl": "https://httpbin.org/post",
-         "sendSms": true
-      }
+    "label": "Temperature Alert",
+    "action": "logAlert",
+    "threshold": 80,
+    "webhookUrl": "https://httpbin.org/post",
+    "sendSms": true,
+    "alertType": "CRITICAL_ALERT",
+    "recipient": "admin@example.com",
+    "message": "Critical temperature detected in turbine!"
+}
     }
   ],
   "edges": [

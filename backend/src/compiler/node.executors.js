@@ -80,13 +80,20 @@ const executeActionTrigger = (source$, config) => {
                     });
 
                     const alertPayload = {
-                        type: "TEMPERATURE_ALERT",
-                        deviceId: data.deviceId,
-                        temperature: data.value,
-                        threshold: data.threshold,
-                        message: `High temperature detected on ${data.deviceId}!`,
-                        timestamp: data.timestamp || new Date()
-                    };
+    type: "TEMPERATURE_ALERT",
+    deviceId: data.deviceId,
+    temperature: data.value,
+    threshold: data.threshold,
+
+    alertType: config.alertType || "TEMPERATURE_ALERT",
+
+    recipient: config.recipient || "mock-user",
+
+    message: config.message ||
+        `High temperature detected on ${data.deviceId}!`,
+
+    timestamp: data.timestamp || new Date().toISOString()
+};
 
                     // Execute external webhook if URL is configured
                     if (config.webhookUrl) {

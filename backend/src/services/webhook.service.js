@@ -43,30 +43,37 @@ const sendWebhook = async (webhookUrl, payload) => {
 
 
 // Mock SMS Alert Service
+
 const sendMockSms = async (alertData) => {
 
-    const message =
-        alertData.message ||
-        `ALERT! Device ${alertData.deviceId} temperature is ${alertData.temperature}°C. Threshold: ${alertData.threshold}°C`;
+    const {
+        deviceId,
+        temperature,
+        threshold,
+        timestamp,
+        recipient = "mock-user",
+        message,
+        alertType = "TEMPERATURE_ALERT"
+    } = alertData;
 
     const smsPayload = {
         type: "SMS_ALERT",
-        recipient: alertData.recipient || "mock-user",
-        message,
-        deviceId: alertData.deviceId,
-        temperature: alertData.temperature,
-        threshold: alertData.threshold,
-        timestamp: alertData.timestamp || new Date()
+        alertType,
+        recipient,
+        message: message ||
+            `ALERT! Device ${deviceId} temperature is ${temperature}°C. Threshold: ${threshold}°C`,
+        deviceId,
+        temperature,
+        threshold,
+        timestamp: timestamp || new Date().toISOString()
     };
 
-    // Use external mock SMS endpoint if configured
     const mockSmsUrl = process.env.MOCK_SMS_WEBHOOK_URL;
 
     if (mockSmsUrl) {
         return await sendWebhook(mockSmsUrl, smsPayload);
     }
 
-    // Simulate SMS delivery for development
     console.log("MOCK SMS SENT:", smsPayload);
 
     return {
@@ -75,7 +82,6 @@ const sendMockSms = async (alertData) => {
         data: smsPayload
     };
 };
-
 
 module.exports = {
     sendWebhook,
