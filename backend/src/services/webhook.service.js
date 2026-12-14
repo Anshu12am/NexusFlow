@@ -1,3 +1,32 @@
+const sendWebhookWithRetry = async (
+    webhookUrl,
+    payload,
+    maxRetries = 3
+) => {
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+
+        try {
+            const result = await sendWebhook(webhookUrl, payload);
+
+            console.log(`Webhook successful on attempt ${attempt}`);
+
+            return result;
+
+        } catch (error) {
+
+            console.error(
+                `Webhook attempt ${attempt} failed:`,
+                error.message
+            );
+
+            if (attempt === maxRetries) {
+                throw error;
+            }
+        }
+    }
+};
+
 const sendWebhook = async (webhookUrl, payload) => {
 
     if (!webhookUrl) {
@@ -8,13 +37,36 @@ const sendWebhook = async (webhookUrl, payload) => {
         throw new Error("Valid webhook payload is required");
     }
 
-    const response = await fetch(webhookUrl, {
+   
+const controller = new AbortController();
+
+const timeout = setTimeout(() => {
+    controller.abort();
+}, 5000);
+
+let response;
+
+try {
+    response = await fetch(webhookUrl, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
     });
+} catch (error) {
+
+    if (error.name === "AbortError") {
+        throw new Error("Webhook request timed out after 5 seconds");
+    }
+
+    throw error;
+
+} finally {
+    clearTimeout(timeout);
+}
+
 
     const responseText = await response.text();
 
@@ -71,8 +123,12 @@ const sendMockSms = async (alertData) => {
     const mockSmsUrl = process.env.MOCK_SMS_WEBHOOK_URL;
 
     if (mockSmsUrl) {
-        return await sendWebhook(mockSmsUrl, smsPayload);
-    }
+    return await sendWebhookWithRetry(
+        mockSmsUrl,
+        smsPayload,
+        3
+    );
+}
 
     console.log("MOCK SMS SENT:", smsPayload);
 
@@ -85,5 +141,6 @@ const sendMockSms = async (alertData) => {
 
 module.exports = {
     sendWebhook,
+    sendWebhookWithRetry,
     sendMockSms
 };
